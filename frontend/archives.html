@@ -17,21 +17,50 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card ledger-card" id="ledger-gate-card">
+      <div class="card-head">
+        <h2>ARC-OOB 同锁对账门<span class="policy-tag">口径 A · 硬锁（钉死不改口）</span></h2>
+        <button type="button" id="btn-ledger-refresh">重新对账</button>
+      </div>
+      <p class="muted ledger-policy">归档列表、校验详情、报告候补策略共用一把 <b>ARC-OOB 越界锁</b>：内层偏移越过包界的键，本席只亮「越界锁」与「核验拒因」；校验详情不得落摘要，报告候补不得亮「可出报」。越界徽与可核徽同键禁并写，同键两套现行不得同时点亮。交卷闸 = 页面对账一致 且 内存红线探针不越线，缺一即失败。</p>
+      <div id="gate-banner" class="gate-banner">对账加载中…</div>
+      <p class="memory-label"><b>内存红线探针</b>（大批量内层对账压测）：<span id="memory-redline-text">加载中…</span></p>
+      <div id="ledger-counts" class="chip-row"></div>
+      <div class="ledger-grid">
+        <div class="ledger-col">
+          <h3>越界锁键 · 核验拒因</h3>
+          <div id="oob-lock-box"></div>
+        </div>
+        <div class="ledger-col">
+          <h3>报告候补策略 · 可出报 / 拦截</h3>
+          <div id="candidate-box"></div>
+        </div>
+      </div>
+      <h3>账实对账红账（归档主行 ↔ 校验边 ↔ 报告候补边）</h3>
+      <div id="mismatch-box"></div>
+    </section>
+
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（锁态同行标注）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
       <h2>本工序写入</h2>
       <form id="action-form" class="grid-form" data-write-only>
-        <label>展档单号<input name="arc_no" type="text" required /></label>
-        <label>解压单号<input name="job_no" type="text" required /></label>
-        <label>内层条目<input name="inner_count" type="number" required /></label>
-        <label>嵌套深度<input name="depth" type="number" required /></label>
-        <label>status<input name="status" type="text" required /></label>
-        <label>note<input name="note" type="text"  /></label>
+        <label>展档单号 arc_no<input name="arc_no" type="text" required placeholder="如 ARC-01" /></label>
+        <label>解压单号 job_no<input name="job_no" type="text" required /></label>
+        <label>内层条目 inner_count<input name="inner_count" type="number" required /></label>
+        <label>嵌套深度 depth<input name="depth" type="number" required /></label>
+        <label>status<input name="status" type="text" list="arc-status-opts" required placeholder="待展 / 越界" /></label>
+        <label>note<input name="note" type="text" placeholder="越界/越过包界/内层偏移信号会触发同锁" /></label>
         <button type="submit" data-write-only>提交写入</button>
+        <datalist id="arc-status-opts">
+          <option value="待展"></option><option value="展档中"></option><option value="已展"></option>
+          <option value="越界"></option><option value="失败"></option>
+        </datalist>
       </form>
+      <p class="muted" style="font-size:.8rem;margin-top:8px">手工把 status 置为「越界」或备注携带「越界/越过包界/内层偏移/OOB」信号，同样进入 ARC-OOB 同锁；事故遗留的越界主行不会被删除，而是在对账门显形判红。</p>
     </section>
     <section class="card">
       <h2>工序汇总</h2>
@@ -47,8 +76,24 @@
       <div id="readiness-box" class="muted" style="margin-top:10px"></div>
     </section>
 
+    <section class="card" id="oob-probe-card">
+      <h2>ARC-OOB 越界判定（内层偏移越过包界 → 登记越界锁）</h2>
+      <div class="row">
+        <label style="min-width:220px">归档键 arc_no
+          <input id="oob-arc" type="text" placeholder="如 ARC-OOB-01（可填已有档）" />
+        </label>
+        <label style="flex:1;min-width:260px">NB 嵌套包十六进制
+          <textarea id="oob-hex" rows="2" placeholder="紧凑头：4e42(NB) + 偏移4B + 长度4B + 内层，例 4e42000000090000000478787878"></textarea>
+        </label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" id="btn-oob-check">判定并上越界锁</button>
+        <span class="muted" style="font-size:.82rem">判定 OOB 后三席同锁：归档列表亮「越界锁 + 核验拒因」，校验摘要拒绝落库，报告候补禁出报；同键清界后也不再提供再点核验的放行口（纠正须换 arc_no 重走链）。</span>
+      </div>
+      <div id="oob-out"></div>
+    </section>
     <section class="card">
-      <h2>试档探测</h2>
+      <h2>试档探测（编解码内核）</h2>
       <div class="row">
         <label style="flex:1">十六进制载荷<textarea id="probe-hex" rows="3" placeholder="可粘贴试档hex"></textarea></label>
       </div>

@@ -44,3 +44,50 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .mf-main { padding: 14px 10px 20px; }
   .mf-bottom { justify-content: flex-start; overflow-x: auto; }
 }
+
+/* ===== malframe-05 · ARC-OOB 三席同锁 / 对账门 / 内存红线 ===== */
+.policy-tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px;
+  background: #7f1d1d; color: #fecaca; border: 1px solid #f87171; font-size: .74rem; font-weight: 700;
+  vertical-align: middle; white-space: nowrap; }
+.ledger-card { border-color: #7c2d12; box-shadow: 0 0 0 1px rgba(248,113,113,.18), 0 2px 14px rgba(0,0,0,.3); }
+.ledger-card h2 { margin: 0; font-size: 1.12rem; color: #fca5a5; }
+.ledger-policy { font-size: .84rem; line-height: 1.6; margin: 8px 0 10px; }
+#btn-ledger-refresh, #btn-oob-check { cursor: pointer; border-radius: 8px; padding: 8px 14px; font-weight: 700; }
+#btn-ledger-refresh { background: var(--teal-d); color: #ecfeff; border: none; }
+#btn-oob-check { background: #7f1d1d; color: #fecaca; border: 1px solid #f87171; }
+#btn-oob-check:disabled, #verify-form button:disabled { opacity: .55; cursor: wait; }
+.gate-banner { padding: 10px 12px; border-radius: 10px; font-size: .9rem; line-height: 1.5; margin: 8px 0; border: 1px solid transparent; }
+.gate-banner.gate-ok { background: #064e3b; color: #a7f3d0; border-color: #10b981; }
+.gate-banner.gate-bad { background: #7f1d1d; color: #fecaca; border-color: #f87171; }
+.memory-label { font-size: .86rem; margin: 6px 0 4px; }
+.mem-ok { color: #6ee7b7; } .mem-over { color: #fca5a5; }
+.mem-bar { position: relative; height: 12px; margin-top: 6px; background: #0f172a; border: 1px solid var(--line);
+  border-radius: 999px; overflow: visible; }
+.mem-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0d9488, #14b8a6 55%, #f59e0b);
+  transition: width .3s ease; }
+.mem-fill.over { background: linear-gradient(90deg, #b91c1c, #ef4444); }
+.mem-redmark { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #f87171; border-radius: 2px; }
+.chip-row { margin: 8px 0; }
+.ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
+.ledger-col { min-width: 0; }
+.ledger-col h3, .ledger-card > h3 { font-size: .92rem; color: #5eead4; margin: 12px 0 6px; }
+.mini-table { width: 100%; border-collapse: collapse; background: rgba(15,23,42,.55); border-radius: 8px; overflow: hidden; }
+.mini-table th, .mini-table td { padding: 5px 8px; font-size: .8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.mini-table th { color: var(--muted); font-weight: 600; background: rgba(30,41,59,.8); }
+.mf-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .76rem; font-weight: 800;
+  white-space: nowrap; line-height: 1.5; }
+.mf-badge.badge-lock { background: #7f1d1d; color: #fecaca; border: 1px solid #f87171; }
+.mf-badge.badge-go { background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; }
+.mf-badge.badge-warn { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+.mf-badge.badge-neutral { background: #334155; color: #cbd5e1; border: 1px solid #475569; }
+.lock-reason { color: #fca5a5; font-size: .8rem; line-height: 1.5; }
+.recon-item { border-left: 3px solid #f87171; background: rgba(127,29,29,.22); padding: 6px 10px; border-radius: 6px;
+  margin: 6px 0; font-size: .83rem; line-height: 1.5; }
+.recon-ok { border-left: 3px solid #10b981; background: rgba(6,78,59,.35); color: #a7f3d0; padding: 8px 10px;
+  border-radius: 6px; font-size: .85rem; }
+.panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 10px; background: #0f172a; }
+.panel-ok { border-color: #10b981; background: rgba(6,78,59,.3); }
+.panel-reject { border-color: #f87171; background: rgba(127,29,29,.25); }
+.panel-title { margin-bottom: 6px; font-weight: 700; font-size: .92rem; }
+.coin-note { font-size: .8rem; }
+@media (max-width: 860px) { .ledger-grid { grid-template-columns: 1fr; } .policy-tag { display: block; margin: 4px 0 0; width: fit-content; } }

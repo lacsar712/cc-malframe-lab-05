@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
-"""畸形字节流对抗编解码台 · 对抗报告。"""
+"""畸形字节流对抗编解码台 · 对抗报告（报告候补 ARC-OOB 同锁席）。"""
 from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
+from services import arc_lock
 from services.policy import validate_status
 
 
-def list_items(limit: int = 200) -> list[dict[str, Any]]:
+def list_items(limit: int = 200, *, annotate: bool = True) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM fight_report ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    items = [dict(r) for r in rows]
+    if annotate:
+        from services.ledger_svc import enrich_reports
+        enrich_reports(items)
+    return items
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
@@ -25,6 +30,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     for key in ['rpt_no', 'chk_no', 'score', 'verdict']:
         if data.get(key) in (None, ""):
             raise ValueError(f"{key}不能为空")
+    # 同锁第三闸：对抗报告不得挂靠 ARC-OOB 越界核验落“可出报”候补（防新增假绿）。
+    arc_lock.assert_chk_not_oob(str(data.get("chk_no") or ""))
     if "score" in data and "score" != "fixture_path":
         try:
             if data["score"] not in ("", None):
@@ -72,7 +79,7 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
 
 
 def summarize() -> dict[str, Any]:
-    rows = list_items(500)
+    rows = list_items(500, annotate=False)
     by: dict[str, int] = {}
     for r in rows:
         st = str(r.get("status") or "未知")
@@ -89,6 +96,12 @@ def page_bundle() -> dict[str, Any]:
         "note": "对抗报告写口服务本工序；下游联读走 mal_gate。",
         "key_field": "rpt_no",
     }
+
+
+def candidates(limit: int = 200) -> dict[str, Any]:
+    """报告候补策略：可出报 vs ARC-OOB 拦截/假绿，与对账门同源。"""
+    from services.ledger_svc import report_candidate_board
+    return report_candidate_board(limit)
 
 def rpts_check_01() -> str:
     """值班核对 1：对抗报告与编解码链对照。"""

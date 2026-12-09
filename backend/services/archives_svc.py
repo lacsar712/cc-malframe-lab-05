@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
-"""畸形字节流对抗编解码台 · 归档展开。"""
+"""畸形字节流对抗编解码台 · 归档展开（ARC-OOB 越界锁登记席）。"""
 from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
+from services import arc_lock
 from services.policy import validate_status
 
 
-def list_items(limit: int = 200) -> list[dict[str, Any]]:
+def list_items(limit: int = 200, *, annotate: bool = True) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM archive_expand ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    items = [dict(r) for r in rows]
+    if annotate:
+        from services.ledger_svc import enrich_archives
+        enrich_archives(items)
+    return items
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
@@ -51,6 +56,24 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     return item
 
 
+def oob_check(payload: dict[str, Any], actor: str, data: bytes | None = None) -> dict[str, Any]:
+    """归档页 ARC-OOB 判定：对粘贴的内层包做边界探针并登记越界锁。
+
+    payload 可带 arc_no；data 为路由层解码后的字节（优先），否则按 hex 解码。
+    """
+    body = dict(payload or {})
+    if data is None:
+        raw_hex = str(body.get("hex") or "").replace(" ", "")
+        try:
+            data = bytes.fromhex(raw_hex) if raw_hex else b""
+        except ValueError as exc:
+            raise ValueError("十六进制载荷解码失败：" + str(exc))
+    arc_no = str(body.get("arc_no") or "").strip()
+    result = arc_lock.record_oob_check(arc_no, data, actor or "system")
+    result["lock_code"] = arc_lock.LOCK_CODE if result["probe"].get("oob") else ""
+    return result
+
+
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not status:
         raise ValueError("状态不能为空")
@@ -72,7 +95,7 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
 
 
 def summarize() -> dict[str, Any]:
-    rows = list_items(500)
+    rows = list_items(500, annotate=False)
     by: dict[str, int] = {}
     for r in rows:
         st = str(r.get("status") or "未知")

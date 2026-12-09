@@ -48,6 +48,32 @@ def static_bytes(rel: str):
     return 200, fp.read_bytes(), ctype
 
 
+def decode_payload(body: dict | None) -> bytes:
+    """从 {data_b64|hex} 解码载荷；解码失败抛 ValueError。"""
+    body = body or {}
+    raw_b64 = str(body.get("data_b64") or "")
+    raw_hex = str(body.get("hex") or "")
+    try:
+        if raw_b64:
+            return base64.b64decode(raw_b64)
+        if raw_hex:
+            return bytes.fromhex(raw_hex.replace(" ", "").replace("\n", ""))
+    except Exception as exc:
+        raise ValueError("载荷解码失败：" + str(exc))
+    return b""
+
+
+def error_json(exc: Exception, status: int = 400):
+    """把业务异常序列化为带 code/arc_no/reason 的结构化错误（越界锁可被页面与测试机读）。"""
+    payload: dict = {"error": str(exc)}
+    code = getattr(exc, "code", None)
+    if code:
+        payload["code"] = code
+        payload["arc_no"] = getattr(exc, "arc_no", "") or ""
+        payload["reason"] = getattr(exc, "reason", str(exc))
+    return json_bytes(payload, status) + (None, None, None)
+
+
 def handle(method: str, path: str, body: dict | None, cookies: dict, headers: dict, path_params: dict | None = None):
     class R:
         pass
@@ -100,6 +126,71 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(policy_bundle()) + (None, None, None)
+
+    # ---- ARC-OOB 三席同锁：账实对账门 / 内存红线探针 / 候补策略 ----------------
+    if method == "GET" and path == "/api/ledger/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import ledger_svc
+        try:
+            limit = int(req.query.get("limit") or ledger_svc.DETAIL_LIMIT)
+        except (TypeError, ValueError):
+            limit = ledger_svc.DETAIL_LIMIT
+        return json_bytes(ledger_svc.reconcile(limit)) + (None, None, None)
+    if method == "GET" and path == "/api/ledger/gate":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import ledger_svc
+        return json_bytes(ledger_svc.gate_summary()) + (None, None, None)
+    if method == "GET" and path == "/api/ledger/memory":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import ledger_svc
+        return json_bytes(ledger_svc.memory_snapshot()) + (None, None, None)
+    if method == "GET" and path == "/api/reports/candidates":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import reports_svc
+        try:
+            limit = int(req.query.get("limit") or 200)
+        except (TypeError, ValueError):
+            limit = 200
+        return json_bytes(reports_svc.candidates(limit)) + (None, None, None)
+    if method == "POST" and path == "/api/archives/oob-check":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import archives_svc
+        try:
+            data = decode_payload(body or {})
+            if not data:
+                raise ValueError("缺少 ARC 载荷：请提供 hex 或 data_b64")
+            out = archives_svc.oob_check(body or {}, u["username"], data)
+            return json_bytes({"ok": True, "result": out}) + (None, None, None)
+        except ValueError as e:
+            return error_json(e, 400)
+    if method == "POST" and path == "/api/checksums/verify":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import checksums_svc
+        try:
+            # 空载荷 -> None：核验口退回手工 got_hex 路径（仍过越界锁与幂等收敛）。
+            data = decode_payload(body or {}) or None
+            out = checksums_svc.verify_persist(body or {}, u["username"], data)
+            return json_bytes({"ok": True, **out}) + (None, None, None)
+        except ValueError as e:
+            return error_json(e, 400)
 
     gate = import_module(f"services.{GATE_MOD}")
     if method == "GET" and path.startswith("/api/gate/snapshot"):
@@ -188,7 +279,7 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             try:
                 item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
-                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+                return error_json(e, 400)
             return json_bytes({"item": item}) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:

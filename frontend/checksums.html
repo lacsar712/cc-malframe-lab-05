@@ -17,20 +17,63 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card ledger-card" id="ledger-gate-card">
+      <div class="card-head">
+        <h2>ARC-OOB 同锁对账门<span class="policy-tag">口径 A · 硬锁（钉死不改口）</span></h2>
+        <button type="button" id="btn-ledger-refresh">重新对账</button>
+      </div>
+      <p class="muted ledger-policy">本席与归档列表、报告候补策略共用一把 <b>ARC-OOB 越界锁</b>：越界键的校验摘要禁止落库（主行与挂靠边都不写）；历史已进库的越界影子摘要保留可见、判红为「越界锁·影子摘要」，绝不显示「可核」。越界徽与可核徽同键禁并写。交卷闸 = 页面对账一致 且 内存红线探针不越线，缺一即失败。</p>
+      <div id="gate-banner" class="gate-banner">对账加载中…</div>
+      <p class="memory-label"><b>内存红线探针</b>（大批量内层对账压测）：<span id="memory-redline-text">加载中…</span></p>
+      <div id="ledger-counts" class="chip-row"></div>
+      <div class="ledger-grid">
+        <div class="ledger-col">
+          <h3>越界锁键 · 核验拒因</h3>
+          <div id="oob-lock-box"></div>
+        </div>
+        <div class="ledger-col">
+          <h3>报告候补策略 · 可出报 / 拦截</h3>
+          <div id="candidate-box"></div>
+        </div>
+      </div>
+      <h3>账实对账红账（归档主行 ↔ 校验边 ↔ 报告候补边）</h3>
+      <div id="mismatch-box"></div>
+    </section>
+
+    <section class="card" id="verify-card">
+      <h2>核验落库（越界锁守门 · 同锁写口，双席抢写幂等收敛）</h2>
+      <form id="verify-form" class="grid-form" data-write-only>
+        <label>核验单号 chk_no<input name="chk_no" id="verify-chk" type="text" required placeholder="CHK-2026-001" /></label>
+        <label>归档键 arc_no<input name="arc_no" id="verify-arc" type="text" required placeholder="ARC-01 / ARC-OOB-xx" /></label>
+        <label>期望摘要 expect_hex（可空）<input name="expect_hex" id="verify-expect" type="text" placeholder="sha256 hex，64 位" /></label>
+        <label style="grid-column:1/-1">待核验包 hex（必填；服务端实算 sha256 回填实测摘要）
+          <textarea name="hex" id="verify-hex" rows="2" placeholder="粘贴字节流 hex；越界档会在摘要写入前被 ARC_OOB_LOCK 拒绝并返回核验拒因"></textarea>
+        </label>
+        <button type="submit" data-write-only>核验并落库</button>
+      </form>
+      <div id="verify-out"></div>
+      <p class="muted" style="font-size:.8rem;margin-top:8px">同 chk_no 多席同时提交时，<code>BEGIN IMMEDIATE</code> + 单号唯一索引 + 幂等回放保证摘要主行只有一条、所有席位收敛到同一行。</p>
+    </section>
+
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（锁态同行标注）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
-      <h2>本工序写入</h2>
+      <h2>本工序写入（通用 CRUD 写口，同样过越界锁）</h2>
       <form id="action-form" class="grid-form" data-write-only>
-        <label>核验单号<input name="chk_no" type="text" required /></label>
-        <label>展档单号<input name="arc_no" type="text" required /></label>
-        <label>期望摘要<input name="expect_hex" type="text" required /></label>
-        <label>实测摘要<input name="got_hex" type="text" required /></label>
-        <label>status<input name="status" type="text" required /></label>
-        <label>note<input name="note" type="text"  /></label>
+        <label>核验单号 chk_no<input name="chk_no" type="text" required /></label>
+        <label>展档单号 arc_no<input name="arc_no" type="text" required /></label>
+        <label>算法 algo<input name="algo" type="text" placeholder="sha256（可空，默认 sha256）" /></label>
+        <label>期望摘要 expect_hex<input name="expect_hex" type="text" placeholder="可空" /></label>
+        <label>实测摘要 got_hex<input name="got_hex" type="text" required /></label>
+        <label>status<input name="status" type="text" list="chk-status-opts" required placeholder="草稿 / 待验 / 正式 / 失败" /></label>
+        <label>note<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
+        <datalist id="chk-status-opts">
+          <option value="草稿"></option><option value="待验"></option><option value="正式"></option><option value="失败"></option>
+        </datalist>
       </form>
     </section>
     <section class="card">
@@ -48,7 +91,7 @@
     </section>
 
     <section class="card">
-      <h2>试档探测</h2>
+      <h2>试档探测（摘要实算）</h2>
       <div class="row">
         <label style="flex:1">十六进制载荷<textarea id="probe-hex" rows="3" placeholder="可粘贴试档hex"></textarea></label>
       </div>

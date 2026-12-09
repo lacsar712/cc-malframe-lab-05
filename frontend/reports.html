@@ -17,20 +17,50 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card ledger-card" id="ledger-gate-card">
+      <div class="card-head">
+        <h2>对抗报告候补策略 · ARC-OOB 同锁对账门<span class="policy-tag">口径 A · 硬锁（钉死不改口）</span></h2>
+        <button type="button" id="btn-ledger-refresh">重新对账</button>
+      </div>
+      <p class="muted ledger-policy">候补策略与归档列表、校验详情共用一把 <b>ARC-OOB 越界锁</b>：只有「归档主行存在且未越界 → 校验边干净」的链才能亮「可出报候补」；挂靠越界键的核验一律列为<b>越界锁·影子摘要 / 越界假绿·禁出报</b>，历史假绿行保留可见并判红、其对抗分从正式分账剔除。越界徽与可核徽同键禁并写，同键两边不得同时点亮两套现行。交卷闸 = 页面对账一致 且 内存红线探针不越线，缺一即失败。</p>
+      <div id="gate-banner" class="gate-banner">对账加载中…</div>
+      <p class="memory-label"><b>内存红线探针</b>（大批量内层对账压测）：<span id="memory-redline-text">加载中…</span></p>
+      <div id="ledger-counts" class="chip-row"></div>
+      <div class="ledger-grid">
+        <div class="ledger-col">
+          <h3>越界锁键 · 核验拒因</h3>
+          <div id="oob-lock-box"></div>
+        </div>
+        <div class="ledger-col">
+          <h3>报告候补策略 · 可出报 / 拦截</h3>
+          <div id="candidate-box"></div>
+        </div>
+      </div>
+      <h3>账实对账红账（归档主行 ↔ 校验边 ↔ 报告候补边）</h3>
+      <div id="mismatch-box"></div>
+    </section>
+
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>在仓数据（假绿/断边/可对账 同行标注）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
-      <h2>本工序写入</h2>
+      <h2>本工序写入（挂靠越界核验将被同锁拒绝）</h2>
       <form id="action-form" class="grid-form" data-write-only>
-        <label>报告单号<input name="rpt_no" type="text" required /></label>
-        <label>核验单号<input name="chk_no" type="text" required /></label>
-        <label>对抗得分<input name="score" type="number" required /></label>
-        <label>裁定语<input name="verdict" type="text" required /></label>
-        <label>status<input name="status" type="text" required /></label>
-        <label>note<input name="note" type="text"  /></label>
+        <label>报告单号 rpt_no<input name="rpt_no" type="text" required /></label>
+        <label>核验单号 chk_no<input name="chk_no" type="text" required placeholder="越界影子核验将被 ARC_OOB_LOCK 拒绝" /></label>
+        <label>对抗得分 score<input name="score" type="number" step="0.1" required /></label>
+        <label>裁定语 verdict<input name="verdict" type="text" list="rpt-verdict-opts" required placeholder="可出报 / 不出报" /></label>
+        <label>status<input name="status" type="text" list="rpt-status-opts" required placeholder="草稿 / 正式" /></label>
+        <label>note<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
+        <datalist id="rpt-verdict-opts">
+          <option value="可出报"></option><option value="待复核"></option><option value="不出报"></option>
+        </datalist>
+        <datalist id="rpt-status-opts">
+          <option value="草稿"></option><option value="待裁"></option><option value="正式"></option>
+        </datalist>
       </form>
     </section>
     <section class="card">

@@ -55,17 +55,43 @@ def triage() -> dict[str, Any]:
     for e in all_rule_entries():
         if e.get("status") in {"草稿", "试解", "失败"}:
             items.append({"kind": "规则提示", "ref": e["slug"], "text": e["hint"]})
+    # ARC-OOB 三席同锁 + 账实对账 + 内存红线并入全局阻断队列（页页可见）。
+    try:
+        from services import ledger_svc
+        lg = ledger_svc.gate_summary()
+        for k in lg.get("oob_keys", [])[:12]:
+            items.append({
+                "kind": "ARC-OOB越界锁",
+                "ref": k.get("arc_no") or "",
+                "text": (k.get("reason") or "ARC-OOB 内层偏移越过包界")
+                        + "｜归档列表/校验详情/报告候补同锁，禁止摘要落库与可出报",
+            })
+        for code in lg.get("mismatch_codes", []):
+            items.append({
+                "kind": "账实不符", "ref": "ledger",
+                "text": f"对账红账 {code}：归档主行↔校验边↔报告候补边不一致，交卷闸不放行",
+            })
+        mem = lg.get("memory") or {}
+        if not mem.get("within_red_line", True):
+            items.append({
+                "kind": "内存红线", "ref": "memory",
+                "text": f"内存探针峰值 {mem.get('peak_rss_mb')}MiB 越过红线 {mem.get('red_line_mb')}MiB",
+            })
+    except Exception as exc:  # 对账自身异常也要在队列里显形，不得静默假绿
+        items.append({"kind": "对账异常", "ref": "ledger", "text": "对账门执行异常：" + str(exc)})
     return {"count": len(items), "items": items}
 
 
 def board() -> dict[str, Any]:
     t = triage()
     from services.rules import rules_bundle
+    from services import ledger_svc
     return {
         "title": "畸形字节流对抗编解码台",
         "triage": t,
         "chain": "样本入库 → 魔数帧解析 → 压缩解压 → 归档展开 → 校验核验 → 对抗报告 → 放行签发",
         "rules": rules_bundle(),
+        "ledger_gate": ledger_svc.gate_summary(),
     }
 
 
